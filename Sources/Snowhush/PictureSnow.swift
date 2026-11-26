@@ -387,7 +387,7 @@ final class PictureSnow {
         } else {
             return
         }
-        fight.throwBall(at: point, near: near, size: ground.height(near: max(near, ground.far)) * 0.1, screenWidth: Float(frame.width))
+        fight.throwBall(at: point, near: near, size: ground.height(near: max(near, ground.far)) * 0.16, screenWidth: Float(frame.width))
     }
 
     func cleared() {

@@ -138,7 +138,7 @@ struct SnowmanGround {
 
     /// How tall a snowman stands, in points, as near as `near`: the farther off, the smaller.
     func height(near: Float) -> Float {
-        (16 + 93 * pow(nearness(near), 1.35)) * screen.y / 1440
+        (30 + 150 * pow(nearness(near), 1.25)) * screen.y / 1440
     }
 
     func walkable(_ cell: SIMD2<Int>) -> Bool {
@@ -827,7 +827,7 @@ final class SnowmanBot {
             moved = true
         case let .throwing(t):
             if t == 0 {
-                throwBall(hand, height * 0.1, target)
+                throwBall(hand, height * 0.16, target)
                 target = nil
                 owed = max(owed - 1, 0)
                 nextThrow = now + Double.random(in: 0.6...1.2, using: &random)
