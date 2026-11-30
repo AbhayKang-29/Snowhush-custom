@@ -38,8 +38,8 @@ final class SceneLight {
         let hour = Self.hour(at: Date())
         light = Self.daylight(at: hour)
         shadowTint = wallpaperTint
-        rim = .zero
-        lantern = 0
+        rim = Preferences.lantern ? SIMD4(1, 0.65, 0.25, 0.35) : .zero
+        lantern = Preferences.lantern ? 1 : 0
         guard halloween else { return }
         // Halloween night, by day too: cold moonlight, violet shadows and a candle's glow along the drifts' edges.
         light = SIMD3(0.76, 0.84, 1)

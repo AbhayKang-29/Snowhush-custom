@@ -616,7 +616,7 @@ final class SnowSimulation {
     private let sprayKept: Float = 0.35
     private var wet: Bool { ledgeList.contains { !$0.spray.isEmpty || !$0.film.isEmpty } }
 
-    private let ground: SnowLayer
+    let ground: SnowLayer
     private var ledges: [CGWindowID: SnowLayer] = [:]
     private var ledgeList: [SnowLayer] = []
     /// Where each ledge starts and how many columns it has, laid out flat for finding the one a flake lands in;
@@ -3840,8 +3840,10 @@ final class SnowSimulation {
         return 0.35 + 0.65 * (bottom + (top - bottom) * u.y)
     }
 
+    var stormWind: Float = 0
+
     private func windSpeed() -> Float {
-        breeze() + gustSpeed() + slideWind
+        breeze() + gustSpeed() + slideWind + stormWind
     }
 
     private func breeze() -> Float {

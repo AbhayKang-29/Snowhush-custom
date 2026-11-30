@@ -226,4 +226,16 @@ enum Preferences {
         get { defaults.integer(forKey: performanceKey) == 1 }
         set { defaults.set(newValue ? 1 : 0, forKey: performanceKey) }
     }
+
+    /// Warm golden lantern glow following the mouse cursor.
+    static var lantern: Bool {
+        get { defaults.bool(forKey: "lanternOn") }
+        set { defaults.set(newValue, forKey: "lanternOn") }
+    }
+
+    /// Dynamic blizzard triggered by heavy CPU workload (compiling/building).
+    static var developerBlizzard: Bool {
+        get { defaults.object(forKey: "developerBlizzard") == nil ? true : defaults.bool(forKey: "developerBlizzard") }
+        set { defaults.set(newValue, forKey: "developerBlizzard") }
+    }
 }

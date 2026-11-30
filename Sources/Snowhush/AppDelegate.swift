@@ -46,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SPUSta
     private var screenshotsItem: NSMenuItem!
     private var deepInteractionItem: NSMenuItem!
     private var loginItem: NSMenuItem!
+    private var lanternItem: NSMenuItem!
+    private var developerBlizzardItem: NSMenuItem!
     private var observers: [NSObjectProtocol] = []
     private var screensAsleep = false
     private let screenshots = ScreenshotWatch()
@@ -94,6 +96,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SPUSta
         })
         screenshots.stepAside = { [weak self] aside in self?.screens.forEach { $0.stepAside(aside) } }
         screenshots.start()
+
+        // Start live world background engines
+        SystemWeather.shared.start()
+        SystemWeather.shared.onWeatherModulated = { [weak self] intensityBoost, windBoost in
+            guard let self, Preferences.developerBlizzard else { return }
+            for snow in self.screens {
+                snow.simulation.stormWind = windBoost
+                if intensityBoost > 0 {
+                    snow.simulation.intensity = min(Float(Preferences.intensity) + intensityBoost, 1.0)
+                } else {
+                    snow.simulation.intensity = Float(Preferences.intensity)
+                }
+                snow.wake()
+            }
+        }
+
+        SnowballCrafting.shared.startTracking()
+        SnowballCrafting.shared.onSnowScooped = { [weak self] x, y, amount in
+            guard let self else { return }
+            for snow in self.screens {
+                let ground = snow.simulation.ground
+                let i = ground.clampedIndex(at: x)
+                ground.remove(snow: amount, from: i)
+                snow.wake()
+            }
+        }
+        SnowballCrafting.shared.onPuff = { [weak self] at, size in
+            self?.screens.first?.simulation.puff(at: at, near: 0.5, size: size)
+        }
+        SnowballCrafting.shared.onSnowmanCreated = { [weak self] at in
+            guard let self else { return }
+            for snow in self.screens {
+                snow.picture?.refresh()
+                snow.simulation.puff(at: SIMD2<Float>(Float(at.x), Float(at.y)), near: 0.5, size: 45)
+                snow.wake()
+            }
+        }
+
         if snowfallHeld {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.showWelcome() }
         }
@@ -237,6 +277,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SPUSta
         settings.addItem(.sectionHeader(title: tr("behavior")))
         meltItem = toggle(tr("melt.snow"), #selector(toggleMeltSnow), to: settings)
         deepInteractionItem = toggle(tr("deep"), #selector(toggleDeepInteraction), to: settings)
+        lanternItem = toggle("Lantern Glow", #selector(toggleLantern), to: settings)
+        lanternItem.keyEquivalent = "l"
+        lanternItem.keyEquivalentModifierMask = [.command]
+        developerBlizzardItem = toggle("Developer Blizzard (CPU Load)", #selector(toggleDeveloperBlizzard), to: settings)
         settings.addItem(.separator())
         settings.addItem(.sectionHeader(title: tr("display")))
         behindWindowsItem = toggle(tr("behind"), #selector(toggleBehindWindows), to: settings)
@@ -339,6 +383,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SPUSta
         fullScreenItem.isEnabled = !behindWindows
         screenshotsItem.state = Preferences.showInScreenshots ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        lanternItem.state = Preferences.lantern ? .on : .off
+        developerBlizzardItem.state = Preferences.developerBlizzard ? .on : .off
     }
 
     private func select(intensity: Double) {
@@ -381,7 +427,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SPUSta
     @objc private func clearSnow() {
         let direction = screens.first?.simulation.breezeDirection ?? -1
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        for snow in screens { snow.simulation.blowAway(direction: direction, calm: calm) }
+        for snow in screens {
+            snow.triggerPlow(direction: direction < 0 ? -1 : 1)
+            snow.simulation.blowAway(direction: direction, calm: calm)
+        }
+    }
+
+    @objc private func toggleLantern() {
+        Preferences.lantern.toggle()
+        lanternItem?.state = Preferences.lantern ? .on : .off
+        for snow in screens { snow.invalidateLight() }
+    }
+
+    @objc private func toggleDeveloperBlizzard() {
+        Preferences.developerBlizzard.toggle()
+        developerBlizzardItem?.state = Preferences.developerBlizzard ? .on : .off
     }
 
     @objc private func toggleBehindWindows() {
@@ -576,6 +636,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SPUSta
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        SystemWeather.shared.stop()
+        SnowballCrafting.shared.stopTracking()
         SnowballRoom.shared.leaveNow()
         if let before = performanceBeforeFight { Preferences.maxPerformance = before }
     }

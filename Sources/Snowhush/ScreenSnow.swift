@@ -7,6 +7,7 @@ final class ScreenSnow {
     let window: OverlayWindow
     let dock: DockOverlay
     let simulation: SnowSimulation
+    let plowView = SnowplowView(frame: .zero)
     private let view: MTKView
     private let renderer: Renderer
     private let tracker: WindowTracker
@@ -194,6 +195,22 @@ final class ScreenSnow {
         content.autoresizingMask = [.width, .height]
         content.addSubview(treeView)
         content.addSubview(view)
+        
+        // Snowplow tractor overlay
+        plowView.isHidden = true
+        plowView.onPlow = { [weak self] x, width in
+            guard let self else { return }
+            let ground = self.simulation.ground
+            let from = ground.clampedIndex(at: x - width)
+            let to = ground.clampedIndex(at: x + width)
+            for i in from...to { ground.set(i, 0) }
+            self.wake()
+        }
+        plowView.onPuff = { [weak self] at, size in
+            self?.simulation.puff(at: at, near: 0.5, size: size)
+        }
+        content.addSubview(plowView)
+
         window.contentView = content
         window.orderFrontRegardless()
         checkCovered()
@@ -211,6 +228,16 @@ final class ScreenSnow {
         renderer.interactiveFrameRate = Self.interactiveFrameRate(of: screen)
         measure()
         checkCovered()
+    }
+
+    func triggerPlow(direction: CGFloat = -1) {
+        plowView.startPlowing(on: screen, direction: direction)
+        wake()
+    }
+
+    func invalidateLight() {
+        light.invalidate()
+        wake()
     }
 
     private func placeTree() {
@@ -251,7 +278,7 @@ final class ScreenSnow {
         if active { renderer.resetClock() }
     }
 
-    private func wake() {
+    func wake() {
         picture?.wake()
         guard active, view.isPaused else { return }
         Renderer.fitDrawable(of: view)
