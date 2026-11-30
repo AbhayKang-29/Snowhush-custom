@@ -209,6 +209,12 @@ final class ScreenSnow {
         plowView.onPuff = { [weak self] at, size in
             self?.simulation.puff(at: at, near: 0.5, size: size)
         }
+        plowView.onFinished = { [weak self] in
+            guard let self else { return }
+            let direction = self.simulation.breezeDirection
+            let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            self.simulation.blowAway(direction: direction, calm: calm)
+        }
         content.addSubview(plowView)
 
         window.contentView = content

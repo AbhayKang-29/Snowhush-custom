@@ -38,11 +38,13 @@ final class SnowplowView: NSView {
         guard !isDriving else { return }
         self.direction = direction
         let screenWidth = screen.frame.width
-        groundY = 4 // Just above screen bottom
+        // Position on top of bottom Dock if present, or right along screen bottom
+        groundY = screen.visibleFrame.minY > 10 ? (screen.visibleFrame.minY - 2) : 8
         currentX = direction < 0 ? screenWidth + 20 : -plowWidth - 20
         isDriving = true
         isHidden = false
         snowWaveHeight = 0
+        speed = 220
         
         frame = NSRect(x: currentX, y: groundY, width: plowWidth + 60, height: plowHeight + 30)
         

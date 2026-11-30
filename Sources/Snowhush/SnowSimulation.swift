@@ -1,4 +1,5 @@
 import Accelerate
+import AppKit
 import CoreGraphics
 import Foundation
 import simd
@@ -662,6 +663,9 @@ final class SnowSimulation {
     /// Where the third scared ghost crumbled: the avenger comes up out of its snow.
     private var revengeAt: (layer: SnowLayer, x: Float)?
     private var snowballs: [(from: SIMD2<Float>, to: SIMD2<Float>, age: Float, start: Float, flight: Float)] = []
+    /// Interactive cursor-rolled snowball and resting crafted snowballs
+    private var rollingSnowball: (position: SIMD2<Float>, radius: Float)?
+    private var restingSnowballs: [(position: SIMD2<Float>, radius: Float)] = []
     /// Snowballs thrown into the wallpaper's picture, away from the screen: each shrinks as it goes off, and is hidden
     /// behind what in the picture is nearer than it.
     private var pictureBalls: [PictureBall] = []
@@ -767,6 +771,7 @@ final class SnowSimulation {
     private(set) var glassReach: SIMD4<Float>?
     var spriteCount: Int {
         lying.count + flakes.count + grains.count + motes.count + ghosts.count * 2 + snowballs.count + pictureBalls.count + splashes.count + glassDrops.count
+            + (rollingSnowball != nil ? 1 : 0) + restingSnowballs.count
             + ledgeList.reduce(0) { $0 + $1.spray.count + $1.film.count }
     }
     /// Floats the renderer needs per frame: each layer's surface, bed and what it is made of.
@@ -1054,6 +1059,14 @@ final class SnowSimulation {
             // A long flight from far off rises higher on its way.
             let position = ball.from + (ball.to - ball.from) * (1 - pow(1 - t, 2)) + SIMD2(0, sin(t * .pi) * (60 + 90 * (ball.flight - 0.5)))
             buffer[count] = Sprite(position: position, size: ball.start + (152 - ball.start) * t * t, alpha: 1, soft: 0.12)
+            count += 1
+        }
+        if let ball = rollingSnowball, count < capacity {
+            buffer[count] = Sprite(position: ball.position, size: ball.radius * 2, alpha: 1, soft: 0.12)
+            count += 1
+        }
+        for ball in restingSnowballs where count < capacity {
+            buffer[count] = Sprite(position: ball.position + SIMD2(0, ball.radius * 0.8), size: ball.radius * 2, alpha: 1, soft: 0.12)
             count += 1
         }
         for ball in pictureBalls where count < capacity {
@@ -2265,6 +2278,43 @@ final class SnowSimulation {
             for layer in touched { carve(layer, at: center, velocity: .zero, travel: 0, final: true) }
             return
         }
+
+        // Interactive snowball rolling with mouse button down
+        let isMouseDown = (NSEvent.pressedMouseButtons & 1) != 0
+        if isMouseDown {
+            let nearGround = center.y < ground.top + 70
+            let nearLedge = touched.contains { $0 !== ground && abs(center.y - $0.base.y) < 50 }
+            if rollingSnowball == nil {
+                if nearGround || nearLedge {
+                    rollingSnowball = (position: center, radius: 10)
+                    stirred()
+                }
+            } else if var current = rollingSnowball {
+                current.position = center
+                current.radius = min(42.0, current.radius + distance * 0.04)
+                rollingSnowball = current
+                stirred()
+            }
+        } else if let dropped = rollingSnowball {
+            rollingSnowball = nil
+            // Check if dropped onto or near an existing resting snowball -> CRAFT SNOWMAN!
+            if let idx = restingSnowballs.firstIndex(where: {
+                abs($0.position.x - dropped.position.x) < ($0.radius + dropped.radius + 25)
+            }) {
+                let base = restingSnowballs.remove(at: idx)
+                let snowmanPos = SIMD2((base.position.x + dropped.position.x) / 2.0, base.position.y)
+                puff(at: snowmanPos + SIMD2(0, 20), near: 0.5, size: 55)
+                puff(at: snowmanPos + SIMD2(-15, 35), near: 0.5, size: 35)
+                puff(at: snowmanPos + SIMD2(15, 35), near: 0.5, size: 35)
+                pictureCleared()
+            } else {
+                let groundY = ground.surface(ground.clampedIndex(at: dropped.position.x))
+                restingSnowballs.append((position: SIMD2(dropped.position.x, groundY), radius: dropped.radius))
+                if restingSnowballs.count > 6 { restingSnowballs.removeFirst() }
+            }
+            stirred()
+        }
+
         let steps = Int(distance / (cursorRadius * 0.5)) + 1
         for step in 1...steps {
             let position = previous + delta * (Float(step) / Float(steps))

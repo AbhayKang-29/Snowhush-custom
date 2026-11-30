@@ -426,10 +426,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, SPUSta
 
     @objc private func clearSnow() {
         let direction = screens.first?.simulation.breezeDirection ?? -1
-        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         for snow in screens {
             snow.triggerPlow(direction: direction < 0 ? -1 : 1)
-            snow.simulation.blowAway(direction: direction, calm: calm)
         }
     }
 
