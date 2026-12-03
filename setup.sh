@@ -50,26 +50,28 @@ cp .build/arm64-apple-macosx/debug/Snowhush "$HOME/Applications/Snowhush.app/Con
 codesign --force --deep --sign - "$HOME/Applications/Snowhush.app"
 xattr -cr "$HOME/Applications/Snowhush.app"
 
-# 4. Set desktop wallpaper across all connected displays
+# 4. Ensure 5K Cozy Cabin Wallpaper exists and set across all displays
+WALLPAPER_DIR="$HOME/Pictures/Snowhush_Wallpapers"
+mkdir -p "$WALLPAPER_DIR"
+WALLPAPER_PATH="$WALLPAPER_DIR/wheel-snow-day.heic"
+
+if [ ! -f "$WALLPAPER_PATH" ]; then
+    echo "🌄 Fetching 5K dynamic winter cabin wallpaper..."
+    if [ -f "$HOME/Library/Application Support/KoiArt/Wallpapers/wheel-snow-day.heic" ]; then
+        cp "$HOME/Library/Application Support/KoiArt/Wallpapers/wheel-snow-day.heic" "$WALLPAPER_PATH"
+    else
+        curl -sSL -o "$WALLPAPER_PATH" "https://dl.koiscribe.com/koiart/wallpapers/c4ffdeb1ea0f5145/wheel-snow-day.heic"
+    fi
+fi
+
 echo "🖥️  Setting wallpaper across all displays..."
 cat << 'EOF' > /tmp/set_displays.swift
 import AppKit
 
-let localWallpapers = [
-    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/KoiArt/Wallpapers/wheel-snow-day.heic").path,
-    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/crazy_replicated_wallpaper.png").path
-]
+let targetPath = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/Snowhush_Wallpapers/wheel-snow-day.heic").path
 
-var targetPath: String?
-for p in localWallpapers {
-    if FileManager.default.fileExists(atPath: p) {
-        targetPath = p
-        break
-    }
-}
-
-if let target = targetPath {
-    let url = URL(fileURLWithPath: target)
+if FileManager.default.fileExists(atPath: targetPath) {
+    let url = URL(fileURLWithPath: targetPath)
     for (idx, screen) in NSScreen.screens.enumerated() {
         do {
             try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
